@@ -18,9 +18,16 @@ add_executable(ejemplo-mpi main.cpp)
 
 target_link_libraries(ejemplo-mpi PRIVATE 
 fmt::fmt
+MPI::MPI_CXX
 ${MPI_CXX_LIBRARIES}
 )
 
+#-----------------------
 
-
-   
+add_executable(matrices-mult matrices_mult.cpp)
+ 
+target_link_libraries(matrices-mult PRIVATE 
+fmt::fmt
+MPI::MPI_CXX
+${MPI_CXX_LIBRARIES}
+)
