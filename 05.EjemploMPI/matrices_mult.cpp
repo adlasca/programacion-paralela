@@ -47,6 +47,8 @@ int main(int argc, char **argv){
     MPI_Comm_rank(MPI_COMM_WORLD, &rank);
     MPI_Comm_size(MPI_COMM_WORLD, &nprocs);
 
+    
+
     if(rank == 0) {
         //[fila1, fila2, fila3, fila4, fila5,..., fila25]
         std::vector<double> A(MATRIX_DIM * MATRIX_DIM);
@@ -55,11 +57,11 @@ int main(int argc, char **argv){
         
         inicializar(A, b);
         
-        int rows_per_rank = MATRIX_DIM / nprocs; // 20 / 4 = 5    
+        int rows_per_rank = MATRIX_DIM / nprocs; // 20 / 4 = 5 
 
         fmt::print("MATRIX DIM: {}x{}  rows_per_rank: {}  rank: {}\n", MATRIX_DIM, MATRIX_DIM, rows_per_rank, rank);
 
-        //envia matriz A
+        //enviar matriz A
         const double* buffer = A.data();
 
         for(int i=1;i<nprocs;i++){
@@ -94,12 +96,25 @@ int main(int argc, char **argv){
 
             std::vector<double> x_local(rows_per_rank);
             multiplicar_matriz_vector(A,b,x_local,rows_per_rank,MATRIX_DIM);
-
-            
         }
+        // Recibir el resultado final en el proceso 0
+        for(int i=1;i<nprocs;i++){
+            int delta = i * rows_per_rank;
+            MPI_Recv(
+                &x[delta],                          //buffer
+                rows_per_rank,                      //count
+                MPI_DOUBLE,                         //datatype
+                i,                                  //source       
+                MPI_ANY_TAG,                        //tag
+                MPI_COMM_WORLD,                     //communicator
+                MPI_STATUS_IGNORE                   //status
+            );
+        }
+        fmt::print("Resultado final:\n");
+        imprimir_matriz(x, 1, MATRIX_DIM);
     }else{
         // Recibe la porción de la matriz A asignada a este proceso
-        fmt::print("Rank {} recibiendo datos...\n", rank);
+        //fmt::print("Rank {} recibiendo datos...\n", rank);
         std::vector<int> data(2);
         MPI_Recv(
             data.data(),                        //buffer
@@ -135,15 +150,13 @@ int main(int argc, char **argv){
             MPI_STATUS_IGNORE                   //status
         );
 
-        if(rank==1){
-            fmt::print("Rank {} datos recibidos:\n", rank);
-            imprimir_matriz(A_local, rows_per_rank, MATRIX_DIM);
-        }
+        //imprimir_matriz(A_local, rows_per_rank, matrix_dim);
+        //imprimir_matriz(b, 1, MATRIX_DIM);
 
         std::vector<double> x_local(rows_per_rank);
         multiplicar_matriz_vector(A_local,b,x_local,rows_per_rank,matrix_dim);
 
-        imprimir_matriz(x_local, rows_per_rank, 1);
+       // imprimir_matriz(x_local, 1, rows_per_rank);
 
         // Enviar el resultado parcial al proceso 0
         MPI_Send(
@@ -155,22 +168,7 @@ int main(int argc, char **argv){
             MPI_COMM_WORLD                      //communicator
         );
 
-        // Recibir el resultado final en el proceso 0
-        for(int i=1;i<nprocs;i++){
-            int delta = i * rows_per_rank;
-            MPI_Recv(
-                &x[delta],                          //buffer
-                rows_per_rank,                      //count
-                MPI_DOUBLE,                         //datatype
-                i,                                  //source       
-                MPI_ANY_TAG,                        //tag
-                MPI_COMM_WORLD,                     //communicator
-                MPI_STATUS_IGNORE                   //status
-            );
-        }
-        fmt::print("Resultado final:\n");
-        imprimir_matriz(x, MATRIX_DIM, 1);
-
+        
     }
     MPI_Finalize();    
     return 0;
